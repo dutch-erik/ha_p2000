@@ -20,6 +20,16 @@ _LOGGER = logging.getLogger(__name__)
 logging.getLogger("urllib3.connectionpool").setLevel(logging.ERROR)
 
 
+def is_announcement(melding: dict[str, Any]) -> bool:
+    """Return True for AlarmeringDroid notices (e.g. "App Update"), not real alerts."""
+    if str(melding.get("dienst", "")).strip().lower() == "alarmeringdroid":
+        return True
+    try:
+        return int(melding["id"]) <= 0
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 class P2000Api:
     """P2000 API client with retry support."""
 
@@ -116,7 +126,13 @@ class P2000Api:
         else:
             melding_filters = []
 
-        meldingen = raw.get("meldingen") or []
+        # Drop pinned announcements first: they sit at the top of the feed and
+        # would otherwise block all real alerts, whatever filters are set.
+        meldingen = [
+            m
+            for m in raw.get("meldingen") or []
+            if isinstance(m, dict) and not is_announcement(m)
+        ]
 
         if melding_filters:
             filtered = []
