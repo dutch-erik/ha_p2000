@@ -10,7 +10,7 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .api import P2000Api
+from .api import P2000Api, is_announcement
 from .coordinator import P2000DataUpdateCoordinator
 from .const import (
     CONF_CAPCODES,
@@ -159,7 +159,9 @@ class P2000Sensor(SensorEntity, RestoreEntity):
         await super().async_added_to_hass()
 
         # Restore previous state so the sensor isn't blank on HA restart.
-        if (last_state := await self.async_get_last_state()) is not None:
+        # A stored announcement (saved by 2.4.3 or older) is not restored.
+        last_state = await self.async_get_last_state()
+        if last_state is not None and not is_announcement(dict(last_state.attributes)):
             self._cached_state = last_state.state
             self._attributes = dict(last_state.attributes or {})
             helpers = self._attributes.get("helpers", {})
