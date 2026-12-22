@@ -1,7 +1,7 @@
 # HA P2000
 
 [![GitHub Release](https://img.shields.io/github/v/release/dutch-erik/ha_p2000)](https://github.com/dutch-erik/ha_p2000/releases)
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Maintained](https://img.shields.io/badge/Maintained-yes-green.svg)](https://github.com/dutch-erik/ha_p2000)
 [![Last Commit](https://img.shields.io/github/last-commit/dutch-erik/ha_p2000)](https://github.com/dutch-erik/ha_p2000/commits/main)
@@ -17,22 +17,29 @@ P2000 is the Dutch paging network for emergency services. Track alerts near you 
 - Multiple keywords supported with AND logic
 - Icon set automatically based on service type
 - Sensor state survives HA restarts
+- AlarmeringDroid announcements (such as "App Update") are ignored
 - Fully UI-configurable, no YAML needed
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### Via HACS
+### Via the Marketplace (Home Assistant 2026.11 or newer)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dutch-erik&repository=ha_p2000&category=integration)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dutch-erik&repository=ha_p2000&category=integration)
 
-1. Click **Open HACS Repository on My** above, or search for **HA P2000** in HACS
+1. Click the button above, or go to **Settings → Marketplace** and search for **HA P2000**
 2. Click **Download** and restart Home Assistant
+
+### Via HACS (Home Assistant 2026.10 or older)
+
+Search for **HA P2000** in HACS, click **Download** and restart Home Assistant.
 
 ### Manual
 
 1. Download the latest release from [GitHub Releases](https://github.com/dutch-erik/ha_p2000/releases)
 2. Copy `custom_components/p2000_nl/` to your HA `custom_components/` directory
 3. Restart Home Assistant
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
@@ -182,7 +189,7 @@ action:
 
 ## Example dashboard card
 
-The example below is a plain `markdown` card. Fair warning: HA's markdown rendering isn't always consistent, font size and indentation can shift depending on content. For something that looks the same every time, with state, dispatched units, and a timeline of related alerts, try [HACS `custom:button-card`](https://github.com/custom-cards/button-card) instead. It renders fixed HTML/CSS.
+The example below is a plain `markdown` card. Fair warning: HA's markdown rendering isn't always consistent, font size and indentation can shift depending on content. For something that looks the same every time, with state, dispatched units, and a timeline of related alerts, try [`custom:button-card`](https://github.com/custom-cards/button-card) (available in the Marketplace) instead. It renders fixed HTML/CSS.
 
 ```yaml
 type: markdown
