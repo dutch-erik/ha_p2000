@@ -10,6 +10,8 @@ from urllib3.util.retry import Retry
 
 _LOGGER = logging.getLogger(__name__)
 
+DIENST_LIFELINER = "5"
+
 # urllib3 logs its own raw retry attempts (connection/read timeouts) at
 # WARNING level, including the full request URL. Those messages are cryptic
 # and duplicate what P2000Api already reports through _LOGGER, and they fire
@@ -28,6 +30,10 @@ def is_announcement(melding: dict[str, Any]) -> bool:
         return int(melding["id"]) <= 0
     except (KeyError, TypeError, ValueError):
         return False
+
+
+class P2000ApiError(Exception):
+    """AlarmeringDroid could not be reached or returned an unusable response."""
 
 
 class P2000Api:
@@ -60,12 +66,12 @@ class P2000Api:
     def _reset_failure_state(self) -> None:
         self._last_poll_failed = False
 
-    def _request(self, api_filter: dict[str, Any]) -> dict[str, Any] | None:
+    def _request(self, api_filter: dict[str, Any]) -> dict[str, Any]:
         try:
             payload = json.dumps(api_filter, ensure_ascii=False)
         except (TypeError, ValueError) as err:
             _LOGGER.error("P2000: filter could not be encoded: %s", err)
-            return None
+            raise P2000ApiError("filter could not be encoded") from err
         try:
             response = self.session.get(
                 self.url + payload,
@@ -77,38 +83,46 @@ class P2000Api:
             if _LOGGER.isEnabledFor(logging.DEBUG):
                 _LOGGER.debug("P2000 API response (truncated): %s", response.text[:1000])
             result: dict[str, Any] = response.json()
+            if not isinstance(result, dict):
+                raise ValueError("response is not a JSON object")
             self._reset_failure_state()
             return result
-        except requests.exceptions.Timeout:
+        except requests.exceptions.Timeout as err:
             self._log_failure(
                 "P2000: AlarmeringDroid did not respond in time (filter=%s); "
                 "using last known data.",
                 api_filter,
             )
-            return None
+            raise P2000ApiError("timeout") from err
         except requests.exceptions.RequestException as err:
             self._log_failure(
                 "P2000: could not reach AlarmeringDroid (filter=%s): %s",
                 api_filter,
                 err,
             )
-            return None
+            raise P2000ApiError(str(err)) from err
         except ValueError as err:
-            _LOGGER.error("P2000: could not parse AlarmeringDroid response: %s", err)
-            return None
+            self._log_failure("P2000: could not parse AlarmeringDroid response: %s", err)
+            raise P2000ApiError("invalid response") from err
 
     def get_data(self, api_filter: dict[str, Any]) -> dict[str, Any] | None:
         """
         Fetch data and apply optional keyword and GRIP filters.
 
         CONF_MELDING supports multiple keywords; ALL must be present in
-        either 'tekstmelding' or 'melding' for a result to match.
-        Uses 'tekstmelding' preferably for search/filtering.
+        'tekstmelding' and 'melding' combined for a result to match.
 
         CONF_GRIP (grip_min) is a local-only filter: the remote API doesn't
         support it, so it's stripped from the outgoing request and applied
         client-side. Only meldingen with a GRIP level >= grip_min are kept.
         """
+        # "Lifeliner only" is expressed as a dienst filter: the API does not know
+        # a "life" key. The stored filter is left untouched, because the
+        # sensor's unique_id is derived from it.
+        if api_filter.get("life"):
+            api_filter = {k: v for k, v in api_filter.items() if k != "life"}
+            api_filter["diensten"] = [DIENST_LIFELINER]
+
         # grip_min is a local-only filter, never send it to the remote API.
         remote_filter = {k: v for k, v in api_filter.items() if k != "grip_min"}
         raw = self._request(remote_filter)
@@ -137,11 +151,11 @@ class P2000Api:
         if melding_filters:
             filtered = []
             for m in meldingen:
-                # Prefer tekstmelding (clean human-readable field), fall back to melding.
-                text = m.get("tekstmelding") or m.get("melding")
-                if not isinstance(text, str):
-                    continue
-                text_lower = text.lower()
+                # Search both the readable text and the raw pager text: unit
+                # numbers and abbreviations often only appear in the latter.
+                text_lower = " ".join(
+                    str(m.get(key) or "") for key in ("tekstmelding", "melding")
+                ).lower()
                 # ALL keywords must be present (AND logic).
                 if all(kw in text_lower for kw in melding_filters):
                     filtered.append(m)
