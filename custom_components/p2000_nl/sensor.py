@@ -39,6 +39,19 @@ DIENST_ICON = {
 
 DEFAULT_ICON = "mdi:alert"
 
+# Home Assistant rejects states longer than this.
+MAX_STATE_LENGTH = 255
+
+
+def truncate_state(text: Any) -> str | None:
+    """Shorten a message so it fits in a sensor state."""
+    if text is None:
+        return None
+    value = str(text)
+    if len(value) <= MAX_STATE_LENGTH:
+        return value
+    return value[: MAX_STATE_LENGTH - 1] + "\u2026"
+
 
 def detect_service_from_text(text: str | None) -> str | None:
     """Detect a dienst ID from free-form alert text."""
@@ -161,14 +174,22 @@ class P2000Sensor(SensorEntity, RestoreEntity):
         # Restore previous state so the sensor isn't blank on HA restart.
         # A stored announcement (saved by 2.4.3 or older) is not restored.
         last_state = await self.async_get_last_state()
-        if last_state is not None and not is_announcement(dict(last_state.attributes)):
+        if (
+            last_state is not None
+            and last_state.state not in ("unknown", "unavailable")
+            and not is_announcement(dict(last_state.attributes))
+        ):
             self._cached_state = last_state.state
+            self._last_updated = last_state.attributes.get("last_updated")
             self._attributes = dict(last_state.attributes or {})
             helpers = self._attributes.get("helpers", {})
             if helpers:
                 prev = helpers.get("dienst_id_normalized")
                 if prev:
                     self._dienstid_fallback = str(prev)
+
+        # The first poll ran before this entity was added; show its result now.
+        self._apply_data()
 
         # Register the coordinator update callback.
         self.async_on_remove(
@@ -180,15 +201,26 @@ class P2000Sensor(SensorEntity, RestoreEntity):
 
         All mutable state is updated here, never inside property accessors.
         """
-        data = self.coordinator.data
-        if data:
-            self._cached_state = data.get("melding")
-            self._last_updated = datetime.now(UTC).isoformat()
-            self._attributes = dict(data)
-            dienstid = data.get("dienstid")
-            if dienstid is not None:
-                self._dienstid_fallback = str(dienstid)
+        self._apply_data()
         self.async_write_ha_state()
+
+    def _apply_data(self) -> None:
+        """Copy the coordinator data into the cached state."""
+        data = self.coordinator.data
+        if not data:
+            return
+        # Only move last_updated for a different message, not for every poll.
+        if self._last_updated is None or data.get("id") != self._attributes.get("id"):
+            self._last_updated = datetime.now(UTC).isoformat()
+        self._cached_state = truncate_state(data.get("melding"))
+        self._attributes = dict(data)
+        dienstid = data.get("dienstid")
+        if dienstid is not None:
+            self._dienstid_fallback = str(dienstid)
+
+    @property
+    def available(self) -> bool:
+        return bool(self.coordinator.last_update_success)
 
     # ------------------------------------------------------------------
     # Icon resolution

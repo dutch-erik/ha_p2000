@@ -61,10 +61,10 @@ To change a filter later, click **Configure** on the integration card. No restar
 | **Melding** | `string` | ❌ | - | Keywords that must ALL appear in the alert, e.g. `MAASSL, reanimatie` |
 | **GRIP** | `select` | ❌ | - | Minimum GRIP level (1-5); only alerts at or above this level are shown |
 | **Prio 1 only** | `bool` | ❌ | `false` | Only show priority 1 alerts |
-| **Life** | `bool` | ❌ | `false` | Only show Lifeliner / trauma helicopter alerts |
+| **Life** | `bool` | ❌ | `false` | Only show Lifeliner / trauma helicopter alerts. Overrides **Diensten** |
 | **Poll interval** | `number` | ❌ | `60` | How often to poll AlarmeringDroid, in seconds (30-3600) |
 
-> **Tip:** The `tekstmelding` attribute has the human-readable alert text (e.g. "Ambulance met spoed naar Hoogstraat, Maassluis"). Use that for keyword filtering, not the raw radio code in `melding`.
+> **Tip:** Melding keywords are matched against both `tekstmelding` (readable text, e.g. "Ambulance met spoed naar Hoogstraat, Maassluis") and `melding` (raw pager text), so you can filter on place names as well as unit codes.
 
 > ⚠️ Set at least one filter (Gemeenten, Capcodes, Regios, Diensten, Melding or GRIP). Without one, the sensor pulls alerts from the entire Netherlands. If you try to save without a filter, you'll get a warning first.
 
@@ -131,6 +131,10 @@ To change a filter later, click **Configure** on the integration card. No restar
 | `subitems` | Related alerts (e.g. Lifeliner dispatched to same incident) |
 | `latitude` / `longitude` | GPS coordinates (if available) |
 | `last_updated` | UTC timestamp of last update |
+
+## Availability
+
+After 3 failed polls in a row the sensor becomes `unavailable`, and it recovers on the next successful poll. If an automation triggers on any state change, add a condition that skips changes from `unavailable`, otherwise the last alert can fire it again after an outage.
 
 ## Example automations
 
