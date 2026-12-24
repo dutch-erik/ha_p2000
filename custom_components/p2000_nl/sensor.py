@@ -228,7 +228,8 @@ class P2000Sensor(SensorEntity, RestoreEntity):
 
     def _resolve_icon(self) -> str:
         """Determine the most appropriate icon for the current alert."""
-        data = self.coordinator.data
+        # After a restart only the restored attributes may be available.
+        data = self.coordinator.data or self._attributes
 
         # 1) Forced icon from config (single dienst filter).
         if self._forced_icon:
@@ -290,7 +291,10 @@ class P2000Sensor(SensorEntity, RestoreEntity):
             out.update(data)
         else:
             out.update(self._attributes)
-            out.setdefault("status", "Nog geen meldingen")
+            if self._cached_state is None:
+                out.setdefault("status", "Nog geen meldingen")
+            else:
+                out.pop("status", None)
 
         # Helpers block: consistent dienstid source.
         dienstid_val = None
